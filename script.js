@@ -2148,3 +2148,47 @@ originalLogoutAdminExtension.addEventListener("click", () => {
 /* INITIALIZE THE ADMIN INTERFACE */
 createAdminInterface();
 renderAccount();
+
+/* FIX: ADMIN PAYMENT BUTTON CLICK */
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-admin-verify]");
+  if (!button) return;
+
+  if (!isAdmin) {
+    notify("You do not have admin access.");
+    return;
+  }
+
+  const orderId = button.dataset.adminVerify;
+  const approve = button.dataset.approve === "true";
+
+  if (!confirm(
+    approve
+      ? "Approve this payment?"
+      : "Reject this payment?"
+  )) return;
+
+  const buttons = $$("#adminPayments [data-admin-verify]");
+  buttons.forEach(btn => btn.disabled = true);
+
+  try {
+    const { error } = await getClient().rpc("verify_payment", {
+      p_order_id: orderId,
+      p_approve: approve
+    });
+
+    if (error) throw error;
+
+    notify(approve ? "Payment approved!" : "Payment rejected!");
+
+    await loadAdminData();
+    await loadProducts();
+    await loadOrders();
+    await loadInbox();
+
+  } catch (error) {
+    showError(error, "Could not verify this payment.");
+    buttons.forEach(btn => btn.disabled = false);
+  }
+});
+
